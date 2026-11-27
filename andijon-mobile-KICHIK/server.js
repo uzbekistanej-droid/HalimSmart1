@@ -39,7 +39,45 @@ const server=http.createServer(async (req,res)=>{
   if(p==='/api/auth/sync' && req.method==='POST'){ return send(res,200,{ok:true}); }
   if(p==='/api/auth/reset-password' && req.method==='POST'){ return send(res,200,{ok:true}); }
   if(p==='/api/fx') return send(res,200,{usd:12900,eur:13114.75,rub:145.41,source:'Google / Global FX'});
-  if(p==='/api/chat' && req.method==='POST'){ return send(res,200,{reply:'Assalomu alaykum! Savolingizni yozing, operator tez orada javob beradi.'}); }
+  if(p==='/api/chat' && req.method==='POST'){
+    const b=await body(req);
+    const raw=String(b.message||b.text||b.question||'');
+    const q=raw.toLowerCase();
+    const norm=q.replace(/[^a-z0-9\s\u0400-\u04ff\u0500-\u052f\u2de0-\u2dff\ua640-\ua69f\ufe2f]/gi,' ');
+    const has=(...ws)=>ws.some(w=>norm.includes(w));
+    const models=[
+      {keys:['13 pro','iphone 13'],name:'iPhone 13 Pro'},
+      {keys:['14 pro','iphone 14'],name:'iPhone 14 Pro'},
+      {keys:['15 pro','iphone 15'],name:'iPhone 15 Pro'},
+      {keys:['16 pro max','16 pro'],name:'iPhone 16 Pro / Pro Max'},
+      {keys:['iphone 16'],name:'iPhone 16'},
+      {keys:['iphone 12'],name:'iPhone 12 Pro'},
+      {keys:['iphone 11'],name:'iPhone 11 Pro'},
+      {keys:['s25','galaxy s25'],name:'Samsung Galaxy S25 Ultra'},
+      {keys:['samsung','galaxy'],name:'Samsung Galaxy'},
+      {keys:['redmi','xiaomi'],name:'Xiaomi / Redmi'},
+    ];
+    const model=models.find(m=>m.keys.some(k=>norm.includes(k)));
+    let reply='';
+    if(has('admin','admen','administrator')) reply='Admin bilan bog\'lanish uchun shu chatga telefon raqamingizni qoldiring — operator tez orada sizga yozadi. Yoki saytdagi buyurtma / xizmat bo\'limidan murojaat qoldirishingiz mumkin.';
+    else if(model && has('bormi','bor mi','mavjud','bormi?','qoldimi','sotuvda')) reply=`Ha, ${model.name} bizda bor ✅ Aniq xotira (128 / 256 / 512 GB) va rangini ayting — hozirgi narx va mavjudligini aytaman. Buyurtma uchun telefon raqamingizni qoldiring.`;
+    else if(model) reply=`${model.name} bo\'yicha yordam beraman 👍 Qaysi xotira kerak — 128, 256 yoki 512 GB? Va qaysi rang yoqadi? Shuni yozing, narx va mavjudligini aytaman.`;
+    else if(has('salom','assalom','hello','hi','hayrli')) reply='Assalomu alaykum! Andijon Mobile ga xush kelibsiz 👋 Qaysi telefon kerak — iPhone, Samsung yoki Redmi? Modelini yozing, narx va mavjudligini aytaman.';
+    else if(has('narx','pul','qancha','nech pul','necha','narxi','summasi')) reply='Qaysi modelning narxini bilmoqchisiz? Masalan: «iPhone 13 Pro narxi qancha?» deb yozing — o\'sha model bo\'yicha hozirgi narxni aytaman. Narx xotira va holatiga qarab farq qiladi.';
+    else if(has('yetkazib','dostavka','yetkazish','olib kel')) reply='Ha, yetkazib berish bor 🚚 Andijon shahri ichida tez yetkazamiz, viloyatga ham kelishamiz. Manzilingizni yozing — yetkazib berish narxi va vaqtini aytaman.';
+    else if(has('manzil','qayerda','qayer','adres','magazin','do\'kon')) reply='Biz Andijon Mobile — Andijonda ishlaymiz. Aniq manzil va ishlash vaqtini bilish uchun telefon raqamingizni qoldiring, operator manzilni yuboradi.';
+    else if(has('kafolat','garant','garantiya')) reply='Ha, kafolat bor ✅ Telefonlar rasmiy IMEI bilan, 12 oylik kafolat beriladi. Qaysi modelga kafolat shartlarini bilmoqchisiz?';
+    else if(has('kredit','nasiya',"bo'lib",'rassrochka','muddatli')) reply='Ha, bo\'lib to\'lash / muddatli to\'lov varianti bor 💳 Qaysi modelni olmoqchisiz va qancha muddatga? Shuni yozing — oylik to\'lovni hisoblab beraman.';
+    else if(has('aksiya','chegirma','skidka','arzon')) reply='Hozirgi aksiyalar modelga qarab o\'zgaradi 🎁 Qaysi model qiziqtirayapti? Modelni yozing — o\'sha modelda chegirma bormi, aytaman.';
+    else if(has('ta\'mir','remont','ekran','batareya','buzildi','singan','almashtirish')) reply='Ta\'mirlash xizmati ham bor 🔧 Telefoningizda nima muammo — ekran, batareya yoki boshqa narsa? Modelini va muammoni yozing — narx va vaqtini aytaman.';
+    else if(has('rahmat','raxmat','yaxshi','zo\'r')) reply='Arzimaydi, har doim yordam berishga tayyorman 😊 Yana qaysi telefon kerak bo\'lsa, modelini yozing.';
+    else if(has('telefon','nomer','raqam','aloqa','bog\'lan')) reply='Telefon raqamingizni shu yerga yozib qoldiring — operator o\'zi sizga aloqaga chiqadi 📞 Yoki qaysi telefon kerakligini yozing, men hoziroq yordam beraman.';
+    else if(has('iphone')) reply='iPhone bo\'yicha yordam beraman 📱 Qaysi model — 13 Pro, 14 Pro, 15 Pro yoki 16 Pro? Xotirasi qancha kerak? Shuni yozing.';
+    else if(has('samsung')) reply='Samsung bo\'yicha yordam beraman 📱 Qaysi model kerak — Galaxy S25 Ultra yoki boshqa? Modelini yozing, narx va mavjudligini aytaman.';
+    else if(q.trim().length<3) reply='Salom! Qaysi telefon kerakligini yozing — masalan: «iPhone 13 Pro bormi?» yoki «narxi qancha?»';
+    else reply=`«${raw.trim().slice(0,60)}» bo\'yicha tushundim 👍 Aniqroq ayting: qaysi model kerak, narxi qiziqtiryaptimi yoki yetkazib berishmi? Masalan: «iPhone 13 Pro bormi?» deb yozing. Telefon raqamingizni qoldirsangiz, operator ham aloqaga chiqadi.`;
+    return send(res,200,{reply});
+  }
   // --- STATIC ---
   if(p==='/am-admin-7x9k2' || p==='/am-admin-7x9k2/'){ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); return res.end(fs.readFileSync(path.join(__dirname,'index.html'))); }
   let file=p==='/'? 'index.html' : p.replace(/^\//,'');
@@ -49,3 +87,4 @@ const server=http.createServer(async (req,res)=>{
   res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream'}); fs.createReadStream(full).pipe(res);
 });
 server.listen(PORT,()=>console.log('Andijon Mobile ishlayapti: http://localhost:'+PORT+'  | Admin: http://localhost:'+PORT+'/am-admin-7x9k2'));
+
